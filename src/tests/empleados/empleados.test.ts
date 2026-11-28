@@ -419,7 +419,19 @@ describe('HU03 y HU04: Gestión de Empleados (Clean Architecture + CQRS)', () =>
       return res as Response;
     }
 
-    it('RegistrarEmpleadoController responde con 201 y mensaje de éxito', async () => {
+    it.each([
+      { correoStatus: 'SENT', enviarCorreoBienvenida: true },
+      { correoStatus: 'FAILED', enviarCorreoBienvenida: true },
+      { correoStatus: 'SKIPPED', enviarCorreoBienvenida: false },
+    ] as const)('responde con 201 y estado de correo $correoStatus al registrar', async ({
+      correoStatus,
+      enviarCorreoBienvenida,
+    }) => {
+      mockWelcomeHandler.handle.mockResolvedValue({
+        status: correoStatus,
+        sent: correoStatus === 'SENT',
+        recipient: 'irene@empresa.com',
+      });
       const controller = new RegistrarEmpleadoController(registrarHandler);
       const req = {
         body: {
@@ -428,6 +440,7 @@ describe('HU03 y HU04: Gestión de Empleados (Clean Architecture + CQRS)', () =>
           numeroEmpleado: 'EMP-701',
           departamento: 'Ventas',
           cargo: 'Account Executive',
+          enviarCorreoBienvenida,
         },
       } as Request;
       const res = crearRespuestaMock();
@@ -440,8 +453,10 @@ describe('HU03 y HU04: Gestión de Empleados (Clean Architecture + CQRS)', () =>
         expect.objectContaining({
           status: 'success',
           message: 'Empleado registrado exitosamente',
+          data: expect.objectContaining({ numeroEmpleado: 'EMP-701', activo: true, correoStatus }),
         }),
       );
+      expect(mockWelcomeHandler.handle).toHaveBeenCalledTimes(enviarCorreoBienvenida ? 1 : 0);
     });
 
     it('ListarEmpleadosController responde con 200 y mensaje de éxito', async () => {
